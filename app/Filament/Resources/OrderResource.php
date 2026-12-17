@@ -30,7 +30,7 @@ class OrderResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()->with(['items', 'user', 'address']);
         $restaurantId = static::getRestaurantId();
 
         if ($restaurantId) {
@@ -43,6 +43,31 @@ class OrderResource extends Resource
     public static function form(Form $form): Form
     {
         return $form->schema([
+            Forms\Components\Section::make('Plats commandes')
+                ->schema([
+                    Forms\Components\Placeholder::make('items_list')
+                        ->hiddenLabel()
+                        ->content(fn (?Order $record) => static::itemsHtml($record))
+                        ->columnSpanFull(),
+                ]),
+
+            Forms\Components\Section::make('Client et livraison')
+                ->schema([
+                    Forms\Components\Placeholder::make('client_info')
+                        ->label('Client')
+                        ->content(fn (?Order $record) => $record?->user
+                            ? trim($record->user->name . ($record->user->phone ? ' - ' . $record->user->phone : ''))
+                            : '-'),
+                    Forms\Components\Placeholder::make('address_info')
+                        ->label('Adresse de livraison')
+                        ->content(fn (?Order $record) => $record?->address
+                            ? trim($record->address->address . ($record->address->address_details ? ' (' . $record->address->address_details . ')' : ''))
+                            : '-'),
+                    Forms\Components\Placeholder::make('created_info')
+                        ->label('Passee le')
+                        ->content(fn (?Order $record) => $record?->created_at?->tz('Africa/Douala')->format('d/m/Y H:i') ?? '-'),
+                ])->columns(3),
+
             Forms\Components\Section::make('Commande')
                 ->schema([
                     Forms\Components\TextInput::make('order_number')
@@ -110,6 +135,11 @@ class OrderResource extends Resource
                 Tables\Columns\TextColumn::make('user.name')
                     ->label('Client')
                     ->searchable(),
+                Tables\Columns\TextColumn::make('items_summary')
+                    ->label('Plats')
+                    ->state(fn (Order $record) => $record->items->map(fn ($i) => "{$i->quantity} x {$i->item_name}")->implode(', '))
+                    ->wrap()
+                    ->limit(80),
                 Tables\Columns\TextColumn::make('restaurant.name')
                     ->label('Restaurant')
                     ->searchable()
@@ -305,6 +335,33 @@ class OrderResource extends Resource
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    /** Liste HTML des plats d'une commande (quantite, options, instructions, prix). */
+    public static function itemsHtml(?Order $record): \Illuminate\Support\HtmlString
+    {
+        if (!$record || $record->items->isEmpty()) {
+            return new \Illuminate\Support\HtmlString('<em>Aucun plat</em>');
+        }
+        $rows = $record->items->map(function ($i) {
+            $options = collect($i->options ?? [])->map(function ($o) {
+                if (is_array($o)) {
+                    $label = $o['name'] ?? $o['label'] ?? $o['item_name'] ?? null;
+                    return $label ?? json_encode($o, JSON_UNESCAPED_UNICODE);
+                }
+                return (string) $o;
+            })->filter()->implode(', ');
+            $extra = collect([
+                $options ? 'Options : ' . e($options) : null,
+                $i->special_instructions ? 'Note : ' . e($i->special_instructions) : null,
+            ])->filter()->implode('<br>');
+            return '<tr>'
+                . '<td style="padding:6px 12px 6px 0;font-weight:600;white-space:nowrap">' . (int) $i->quantity . ' x</td>'
+                . '<td style="padding:6px 12px 6px 0">' . e($i->item_name) . ($extra ? '<div style="font-size:12px;opacity:.7">' . $extra . '</div>' : '') . '</td>'
+                . '<td style="padding:6px 0;text-align:right;white-space:nowrap">' . number_format((float) $i->subtotal, 0, ',', ' ') . ' XAF</td>'
+                . '</tr>';
+        })->implode('');
+        return new \Illuminate\Support\HtmlString('<table style="width:100%;border-collapse:collapse">' . $rows . '</table>');
     }
 
     public static function getRelations(): array { return []; }

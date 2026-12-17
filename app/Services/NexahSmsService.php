@@ -11,9 +11,31 @@ use Illuminate\Support\Facades\Log;
  */
 class NexahSmsService
 {
+    /** Journal dédié storage/logs/sms-AAAA-MM-JJ.log (le journal principal ne garde que les erreurs). */
+    public static function log(): \Psr\Log\LoggerInterface
+    {
+        return Log::build(['driver' => 'daily', 'path' => storage_path('logs/sms.log'), 'level' => 'info', 'days' => 30]);
+    }
+
     public function isConfigured(): bool
     {
         return (string) config('services.nexah.user') !== '' && (string) config('services.nexah.password') !== '';
+    }
+
+    /** Crédit SMS restant sur le compte NEXAH, null si illisible. */
+    public function credit(): ?int
+    {
+        try {
+            $r = Http::acceptJson()->timeout(20)->post('https://smsvas.com/bulk/public/index.php/api/v1/smscredit', [
+                'user'     => config('services.nexah.user'),
+                'password' => config('services.nexah.password'),
+            ]);
+            $credit = $r->json('credit');
+            return is_numeric($credit) ? (int) $credit : null;
+        } catch (\Throwable $e) {
+            self::log()->error('Lecture du crédit SMS impossible', ['error' => $e->getMessage()]);
+            return null;
+        }
     }
 
     /** Numéro au format NEXAH : 237XXXXXXXXX (sans +) */
@@ -60,12 +82,15 @@ class NexahSmsService
                 && (string) ($data['responsecode'] ?? '1') === '1'
                 && (($first['errorcode'] ?? null) === null || (string) $first['errorcode'] === '0');
 
-            if (!$ok) {
-                Log::warning('Envoi SMS NEXAH refusé', ['status' => $response->status(), 'body' => mb_substr($response->body(), 0, 300)]);
-            }
+            // Chaque envoi est tracé avec la réponse brute de NEXAH (crédit épuisé, numéro refusé...)
+            self::log()->log($ok ? 'info' : 'error', $ok ? 'SMS NEXAH envoyé' : 'Envoi SMS NEXAH refusé', [
+                'mobiles' => $mobiles,
+                'status'  => $response->status(),
+                'body'    => mb_substr($response->body(), 0, 500),
+            ]);
             return $ok;
         } catch (\Throwable $e) {
-            Log::warning('Envoi SMS NEXAH impossible', ['error' => $e->getMessage()]);
+            self::log()->error('Envoi SMS NEXAH impossible', ['error' => $e->getMessage()]);
             return false;
         }
     }

@@ -60,6 +60,9 @@ class OrderTransfer
             if (!$menuItem->is_available) {
                 throw new RuntimeException("Le plat « {$menuItem->name} » n'est pas disponible chez {$restaurant->name}.");
             }
+            if (!$menuItem->isServedToday()) {
+                throw new RuntimeException("Le plat « {$menuItem->name} » n'est servi que le {$menuItem->servedDaysLabel()}.");
+            }
             $quantity = (int) $item['quantity'];
             $price = $menuItem->effective_price;
             $subtotal += $price * $quantity;

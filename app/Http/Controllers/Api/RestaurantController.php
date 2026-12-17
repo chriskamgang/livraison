@@ -107,7 +107,22 @@ class RestaurantController extends Controller
             ->orderBy('sort_order')
             ->get();
 
+        // Menu du jour : les plats d'un autre jour restent visibles mais ne sont pas commandables
+        $today = \App\Models\MenuItem::today();
+        foreach ($menu as $category) {
+            foreach ($category->items as $item) {
+                $item->setAttribute('served_today', $item->isServedOn($today));
+                $item->setAttribute('available_days_label', $item->servedDaysLabel());
+                if (!$item->served_today) {
+                    $item->is_available = false;
+                }
+            }
+            // Plats du jour d'abord
+            $category->setRelation('items', $category->items->sortBy(fn ($i) => $i->served_today ? 0 : 1)->values());
+        }
+
         return response()->json([
+            'today'      => mb_strtolower(\App\Models\MenuItem::DAYS[$today]),
             'restaurant' => $restaurant->only(['id', 'name', 'logo', 'delivery_fee', 'delivery_time_min', 'delivery_time_max', 'minimum_order', 'rating']),
             'menu'       => $menu,
         ]);

@@ -138,6 +138,17 @@ class MenuItemResource extends Resource
                         ->numeric()
                         ->default(0),
                 ])->columns(3),
+
+            Forms\Components\Section::make('Jours de service')
+                ->description('Pour un menu qui change selon le jour. Ne cochez rien si le plat est servi tous les jours.')
+                ->schema([
+                    Forms\Components\CheckboxList::make('available_days')
+                        ->label('Servi le')
+                        ->options(\App\Models\MenuItem::DAYS)
+                        ->columns(4)
+                        ->bulkToggleable()
+                        ->dehydrateStateUsing(fn ($state) => $state ? array_values(array_map('intval', $state)) : null),
+                ]),
         ]);
     }
 
@@ -170,6 +181,11 @@ class MenuItemResource extends Resource
                     ->label('Promo')
                     ->formatStateUsing(fn ($state) => $state ? number_format($state, 0, ',', ' ') . ' XAF' : '-')
                     ->color('success'),
+                Tables\Columns\TextColumn::make('available_days')
+                    ->label('Jours')
+                    ->state(fn ($record) => $record->servedDaysLabel() ? ucfirst($record->servedDaysLabel()) : 'Tous les jours')
+                    ->badge()
+                    ->color(fn ($record) => $record->servedDaysLabel() ? 'warning' : 'gray'),
                 Tables\Columns\IconColumn::make('is_available')
                     ->label('Dispo')
                     ->boolean(),

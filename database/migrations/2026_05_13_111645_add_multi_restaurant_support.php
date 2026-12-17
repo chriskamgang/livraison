@@ -16,7 +16,10 @@ return new class extends Migration
         });
 
         // Modifier l'enum role pour ajouter restaurant_admin
-        DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('client', 'driver', 'admin', 'super_admin', 'restaurant_admin') DEFAULT 'client'");
+        // (SQL MySQL : ignore pour la base SQLite des tests)
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM('client', 'driver', 'admin', 'super_admin', 'restaurant_admin') DEFAULT 'client'");
+        }
 
         // Ajouter user_id (owner) aux restaurants
         Schema::table('restaurants', function (Blueprint $table) {

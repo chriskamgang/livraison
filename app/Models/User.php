@@ -30,6 +30,29 @@ class User extends Authenticatable implements FilamentUser
         'password', 'remember_token',
     ];
 
+    // Parrainage (16/12/2026) : l'application sait si l'etape « code de parrainage » reste a faire.
+    protected $appends = ['needs_referral_step'];
+
+    protected static function booted(): void
+    {
+        // Chaque compte recoit son code de parrainage des sa creation (inscription, Google, Apple, admin…).
+        static::creating(function (User $user) {
+            if (!$user->referral_code) {
+                $user->referral_code = \App\Services\ReferralService::newCode($user->name);
+            }
+        });
+    }
+
+    public function getNeedsReferralStepAttribute(): bool
+    {
+        return $this->role === 'client' && $this->exists && $this->referral_step_done_at === null;
+    }
+
+    public function referrer() { return $this->belongsTo(User::class, 'referred_by'); }
+    public function referees() { return $this->hasMany(User::class, 'referred_by'); }
+    public function referralCommissionsAsReferee() { return $this->hasMany(ReferralCommission::class, 'referee_id'); }
+    public function referralCommissions() { return $this->hasMany(ReferralCommission::class, 'referrer_id'); }
+
     protected function casts(): array
     {
         return [
@@ -39,6 +62,9 @@ class User extends Authenticatable implements FilamentUser
             'is_verified' => 'boolean',
             'current_latitude' => 'decimal:8',
             'current_longitude' => 'decimal:8',
+            'referred_at' => 'datetime',
+            'referral_step_done_at' => 'datetime',
+            'referral_balance' => 'decimal:2',
         ];
     }
 

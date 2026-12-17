@@ -24,7 +24,10 @@ trait HasRestaurantScope
             return null; // Pas de filtre — voit tout
         }
 
-        return $user->restaurant_id;
+        // Le lien peut avoir ete vide (restaurant supprime puis restaure, 28/11/2026) :
+        // on retrouve alors le restaurant par son proprietaire.
+        return $user->restaurant_id
+            ?? \App\Models\Restaurant::where('user_id', $user->id)->value('id');
     }
 
     /**

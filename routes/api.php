@@ -102,6 +102,18 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{id}/status', [PaymentController::class, 'checkPaymentStatus']);
     });
 
+    // Parrainage (16/12/2026)
+    Route::prefix('referral')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Api\ReferralController::class, 'show']);
+        Route::post('/apply', [\App\Http\Controllers\Api\ReferralController::class, 'apply'])->middleware('throttle:10,1');
+        Route::post('/skip', [\App\Http\Controllers\Api\ReferralController::class, 'skip']);
+        Route::get('/referrals', [\App\Http\Controllers\Api\ReferralController::class, 'referrals']);
+        Route::get('/commissions', [\App\Http\Controllers\Api\ReferralController::class, 'commissions']);
+        Route::get('/ledger', [\App\Http\Controllers\Api\ReferralController::class, 'ledger']);
+        Route::get('/withdrawals', [\App\Http\Controllers\Api\ReferralController::class, 'withdrawals']);
+        Route::post('/withdrawals', [\App\Http\Controllers\Api\ReferralController::class, 'requestWithdrawal'])->middleware('throttle:5,10');
+    });
+
     Route::prefix('notifications')->group(function () {
         Route::get('/', [ProfileController::class, 'notifications']);
         Route::post('/{id}/read', [ProfileController::class, 'markNotificationRead']);

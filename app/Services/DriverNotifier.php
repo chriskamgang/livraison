@@ -16,8 +16,8 @@ class DriverNotifier
     /** Commande à prendre : push tout de suite, SMS après la réponse (pour ne pas ralentir). */
     public static function orderAvailable(Order $order): void
     {
-        // Le restaurant et les numéros de supervision sont prévenus par SMS à chaque commande validée
-        dispatch(fn () => self::smsRestaurant($order))->afterResponse();
+        // Les numéros de supervision (ORDER_ALERT_PHONES) sont prévenus par SMS à chaque commande validée.
+        // Le restaurant n est plus prévenu par SMS (demande du 19/11/2026) : smsRestaurant() reste disponible.
         dispatch(fn () => self::smsSupervisors($order))->afterResponse();
 
         if (!$order->delivery()->where('status', 'searching')->exists()) {

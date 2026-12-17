@@ -50,6 +50,13 @@ class Order extends Model
             $order->order_number = 'RD-' . strtoupper(uniqid());
         });
 
+        // Parrainage : commission du parrain selon le paiement et le statut de la commande (16/12/2026).
+        static::updated(function ($order) {
+            if ($order->wasChanged('status') || $order->wasChanged('payment_status')) {
+                \App\Services\ReferralService::syncOrder($order);
+            }
+        });
+
         // Après un changement de statut : livreurs et livraison
         static::updated(function ($order) {
             if (!$order->wasChanged('status')) {

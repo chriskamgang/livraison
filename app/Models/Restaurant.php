@@ -30,6 +30,18 @@ class Restaurant extends Model
         'longitude' => 'decimal:8',
     ];
 
+    // Le téléphone du restaurant n est pas montré aux clients (app client, invités).
+    // Il reste en base pour les SMS et visible pour livreurs, admins et restaurateurs.
+    public function toArray()
+    {
+        $data = parent::toArray();
+        $viewer = auth("sanctum")->user();
+        if (!$viewer || !($viewer->isDriver() || $viewer->isAdmin() || $viewer->isRestaurantAdmin())) {
+            unset($data["phone"]);
+        }
+        return $data;
+    }
+
     // Relations
     public function owner() { return $this->belongsTo(User::class, 'user_id'); }
     public function admins() { return $this->hasMany(User::class, 'restaurant_id'); }

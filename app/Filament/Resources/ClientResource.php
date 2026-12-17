@@ -88,6 +88,15 @@ class ClientResource extends Resource
                     ->label('Téléphone')
                     ->searchable()
                     ->copyable(),
+                Tables\Columns\TextColumn::make('referral_code')
+                    ->label('Code parrainage')
+                    ->searchable()
+                    ->copyable()
+                    ->toggleable(),
+                Tables\Columns\TextColumn::make('referrer.name')
+                    ->label('Parrainé par')
+                    ->placeholder('—')
+                    ->toggleable(),
                 Tables\Columns\TextColumn::make('orders_count')
                     ->label('Commandes')
                     ->counts('orders')

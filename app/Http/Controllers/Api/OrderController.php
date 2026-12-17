@@ -55,6 +55,10 @@ class OrderController extends Controller
                 return response()->json(['message' => "Le plat '{$menuItem->name}' n'est plus disponible."], 422);
             }
 
+            if (!$menuItem->isServedToday()) {
+                return response()->json(['message' => "Le plat '{$menuItem->name}' n'est servi que le {$menuItem->servedDaysLabel()}. Retirez-le du panier."], 422);
+            }
+
             $price    = $menuItem->effective_price;
             $quantity = $item['quantity'];
             $sub      = $price * $quantity;
